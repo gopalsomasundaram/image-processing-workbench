@@ -1,0 +1,187 @@
+#ifndef FILTERS_H
+#define FILTERS_H
+
+#include <opencv2/opencv.hpp>
+#include <vector>
+#include "Image.h"
+
+class Filters{
+public:
+	virtual void apply(cv::Mat &img) = 0;
+	virtual ~Filters() {}
+};
+
+class Blur : public Filters{
+public:
+	void apply(cv::Mat &img) override{
+		cv::blur(img,img,cv::Size(5,5));
+	}
+};
+class GaussianBlur : public Filters{
+public:
+	void apply(cv::Mat &img) override{
+		cv::GaussianBlur(img,img,cv::Size(5,5),0);
+	}
+};
+class MedianBlur : public Filters{
+public:
+	void apply(cv::Mat &img) override{
+		cv::medianBlur(img,img,5);
+	}
+};
+class BilateralFilter : public Filters{
+	void apply(cv::Mat &img) override{
+		cv::bilateralFilter(img, img, 9, 75 ,75);
+	}
+};
+
+
+//THRESHOLDING 
+const int DEFAULT_VAL = 128;
+
+class global_threshold : public Filters{
+public:
+	void apply(cv::Mat &img)override{
+		cv::threshold(img,img,DEFAULT_VAL,255,cv::THRESH_BINARY);
+	}
+};
+class global_threshold_inv : public Filters{
+public:
+	void apply(cv::Mat &img )override{
+		cv::threshold(img,img,DEFAULT_VAL,255,cv::THRESH_BINARY_INV);
+	}
+};
+class global_threshold_trunc : public Filters{
+public:
+	void apply(cv::Mat &img ) override{
+		cv::threshold(img,img,DEFAULT_VAL,255,cv::THRESH_TRUNC);
+	}
+};
+class global_threshold_tozero : public Filters{
+public:
+	void apply(cv::Mat &img ) override{
+		cv::threshold(img,img,DEFAULT_VAL,255,cv::THRESH_TOZERO);
+	}
+};
+class global_threshold_tozero_inverse : public Filters{
+public:
+	void apply(cv::Mat &img ) override{
+		cv::threshold(img,img,DEFAULT_VAL,255,cv::THRESH_TOZERO_INV);
+	}
+};
+class adaptive_threshold_mean : public Filters{
+public:
+	void apply(cv::Mat &img) override{
+		cv::adaptiveThreshold(img,img,255,cv::ADAPTIVE_THRESH_MEAN_C,cv::THRESH_BINARY,7,2);
+	}
+};
+
+class adaptive_threshold_gaussian : public Filters{
+public:
+	void apply(cv::Mat &img) override{
+		cv::adaptiveThreshold(img,img,255,cv::ADAPTIVE_THRESH_GAUSSIAN_C,cv::THRESH_BINARY,7,2);
+	}
+};
+class otsu_threshold : public Filters{
+public:
+	void apply(cv::Mat &img) override{
+		cv::threshold(img,img,DEFAULT_VAL,255,cv::THRESH_OTSU);
+	}
+};
+
+class triangle_threshold : public Filters{
+public:
+	void apply(cv::Mat &img) override{
+		cv::threshold(img,img,DEFAULT_VAL,255,cv::THRESH_TRIANGLE);
+	}
+};
+class sobel_x : public Filters{
+public:
+	void apply(cv::Mat &img) override{
+		cv::Sobel(img,img,CV_8U,1,0,5);
+	}
+};
+class sobel_y : public Filters{
+public:
+	void apply(cv::Mat &img) override{
+		cv::Sobel(img,img,CV_8U,0,1,5);
+	}
+};
+class sobel_xy : public Filters{
+public:
+	void apply(cv::Mat &img) override{
+		cv::Sobel(img,img,CV_8U,1,1,5);
+	}
+};
+class canny : public Filters{
+public:
+	void apply(cv::Mat &img) override{
+		cv::Canny(img,img,100,200,3,false);
+	}
+};
+class hough_circles : public Filters{
+public:
+	 void apply(cv::Mat &img) override{
+	        cv::Mat blurred;
+        // Apply Gaussian blur to reduce noise and improve circle detection
+        // A 9x9 kernel is often a good starting point for iris detection.
+        cv::GaussianBlur(img, blurred, cv::Size(11,11), 2, 2);
+
+        // This vector will store the detected circles [x_center, y_center, radius]
+        std::vector<cv::Vec3f> circles;
+
+        // 2. Apply Hough Circle Transform
+        
+        /**
+         * @param blurred The input 8-bit single-channel grayscale image.
+         * @param circles The output vector of found circles.
+         * @param cv::HOUGH_GRADIENT The detection method.
+         * @param dp Inverse ratio of the accumulator resolution to the image resolution. 
+         * 1 means same resolution.
+         * @param minDist Minimum distance between the centers of detected circles.
+         * Using img.rows/16 is a reasonable default.
+         * @param param1 Upper threshold for the internal Canny edge detector. (Default: 100)
+         * @param param2 Threshold for center detection. (Default: 30)
+         * Lower values detect more circles (including false positives).
+         * @param minRadius Minimum circle radius. (Default: 20)
+         * @param maxRadius Maximum circle radius. (Default: 100)
+         *
+         * These parameters (param1, param2, minRadius, maxRadius) are highly
+         * dependent on the image resolution and lighting. These defaults
+         * are reasonable starting points but will likely need tuning.
+         */
+        cv::HoughCircles(blurred, circles, cv::HOUGH_GRADIENT, 
+                         1,           // dp
+                         blurred.rows / 16, // minDist
+                         100,         // param1
+                         30,          // param2
+                         20,          // minRadius
+                         100          // maxRadius
+        );
+
+        // 3. Convert to BGR for Color Drawing
+        // We must convert the original image to BGR *before* drawing
+        // so the color scalars (like red and green) are displayed correctly.
+        // This check prevents an error if the function is accidentally called
+        // with a 3-channel image, though the assumption is it's 1-channel.
+        if (img.channels() == 1) {
+            cv::cvtColor(img, img, cv::COLOR_GRAY2BGR);
+        }
+
+        // 4. Draw Detected Circles
+        
+        // Loop over all detected circles and draw them
+        for(size_t i = 0; i < circles.size(); i++) {
+            // Get the center (x, y) and radius
+            cv::Point center(cvRound(circles[i][0]), cvRound(circles[i][1]));
+            int radius = cvRound(circles[i][2]);
+
+            // Draw the circle center (a small red dot)
+            cv::circle(img, center, 3, cv::Scalar(0, 0, 255), -1, 8, 0);
+            
+            // Draw the circle outline (a green circle)
+            cv::circle(img, center, radius, cv::Scalar(0, 255, 0), 3, 8, 0);
+        }
+	}
+};
+#endif

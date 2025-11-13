@@ -1,0 +1,7 @@
+{
+    "image_path": "/home/gzeph/codespace/uipw/lenna.png",
+    "filters": [
+        "otsu"
+    ],
+    "output_path": "output.png"
+}
